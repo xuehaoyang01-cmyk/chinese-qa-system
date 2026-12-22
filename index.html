@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>问简 · 中文问答</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f7f0;color:#183d36;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+header,nav,footer,.row,form div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{max-width:1160px;margin:auto;padding:24px 5%;border-bottom:1px solid #d9ded4}
+b{font: bold 23px serif;letter-spacing:3px;display:flex;align-items:center;gap:10px}
+b:before{content:"";width:29px;height:29px;border-radius:50% 50% 50% 5%;background:repeating-radial-gradient(circle at 0 100%,#146253 0 4px,#f7f7f0 5px 6px)}
+nav,a,footer,small,label,#note{color:#537069;font-size:13px}
+a{text-underline-offset:4px}
+main{width:min(90%,850px);margin:64px auto}
+section{position:relative;overflow:hidden;padding:22px 0 40px}
+svg{position:absolute;bottom:0;right:0;width:51%;z-index:-1}
+h1{font: bold clamp(30px,5vw,48px)/1.3 Georgia,"Songti SC",serif;letter-spacing:2px;margin:10px 0}
+section small{letter-spacing:3px;font-weight:600}
+form,article{border:1px solid #d5dfd8;border-radius:18px;background:white;padding:22px}
+form{box-shadow:0 12px 35px #1c493510}
+form:focus-within{border-color:#428779}
+textarea{border:0;background:none;outline:none;resize:vertical;width:100%;min-height:78px;line-height:1.6;font-family:inherit;font-size:18px;color:inherit}
+button,select{font:inherit;color:inherit;cursor:pointer;background:transparent;border:1px solid #cdd9d1;border-radius:24px;padding:7px 14px}
+button:hover,select:hover{background:#e4eee5}
+button[type=submit]{background:#145c4e;color:white;padding:10px 24px;border:0}
+button[type=submit]:hover{background:#0d483d}
+button:disabled{opacity:.6;cursor:wait}
+select{padding:4px 8px}
+#examples{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:22px 0 40px;font-size:13px}
+#note{margin:18px 0}
+article{margin:12px 0;overflow-wrap:anywhere}
+article p{white-space:pre-wrap;line-height:1.9;margin-bottom:4px}
+details{margin-top:10px}
+summary{cursor:pointer;font-weight:600}
+.answer{background:#e4efe6;font-size:20px}
+footer{border-top:1px solid #d9ded4;margin-top:50px;padding-top:16px;flex-wrap:wrap}
+@media(max-width:600px){main{margin:26px auto}header{padding:16px 5%}nav{gap:8px}svg{width:56%;opacity:.65}section{padding-bottom:50px}form,article{padding:16px}#examples small{width:100%}}
+</style>
+<header><b>问简</b><nav><span id="mode">连接中…</span><a href="/docs" target="_blank" rel="noopener">API 文档 ↗</a></nav></header>
+<main>
+<section>
+<svg viewBox="0 0 450 190" aria-hidden="true">
+<circle cx="305" cy="64" r="36" fill="#df8963"/>
+<path fill="#dce6d9" d="M0 190Q65 155 102 132T161 100L186 107Q230 96 259 68Q285 49 330 101L382 87L450 117V190"/>
+<path fill="#acccbb" d="M40 190Q154 154 202 122Q220 110 254 127Q305 126 371 65Q387 55 450 108V190"/>
+<path fill="#679886" d="M125 190Q201 165 252 150T315 144Q360 124 390 110T450 92V190"/>
+<path fill="#275f52" d="M237 190Q300 174 333 153Q368 131 397 143L450 120V190"/>
+<path fill="none" stroke="#38675b" stroke-width="2" d="M175 58q9 0 12 6q2-7 11-9m7-15q6 0 9 5q3-6 9-6"/>
+</svg>
+<small>中文知识库 · CHINESE QA</small>
+<h1>你想了解什么？</h1>
+</section>
+<form>
+<textarea maxlength="200" required aria-label="问题" placeholder="输入问题，按 Enter 提交…" rows="2"></textarea>
+<div><label>检索段落数 <select aria-label="检索段落数"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+<button type="submit">提问　↑</button></div>
+</form>
+<div id="examples"><small>试试这些</small><button>小5号字体是多少pt</button><button>8月23日是什么星座</button><button>洛杉矶的英文简称是什么</button></div>
+<div id="note" role="status"></div><div id="results"></div>
+<footer><span id="size"></span><span>资料来自离线语料，内容可能过时。</span></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s), form=$('form'), q=$('textarea'), send=$('[type=submit]'), results=$('#results'), note=$('#note');
+function add(parent,tag,text){
+  const el=document.createElement(tag); el.textContent=text;parent.append(el);return el;
+}
+async function request(url,options){
+  const res=await fetch(url,options);
+  if(!res.ok) throw Error(res.status===422?'请检查问题长度和检索段落数。':'请求失败，请检查服务后重试。');
+  return res.json();
+}
+request('/api/status').then(data=>{
+  $('#mode').textContent=data.model?'mT5 问答':'原文检索';
+  $('#size').textContent='BM25 · '+data.passages.toLocaleString('zh-CN')+' 段原文';
+}).catch(()=>$('#mode').textContent='服务未连接');
+$('#examples').onclick=e=>{
+  if(e.target.tagName==='BUTTON'&&!send.disabled){q.value=e.target.textContent;form.requestSubmit()}
+};
+q.onkeydown=e=>{
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();form.requestSubmit()}
+};
+form.onsubmit=async e=>{
+  e.preventDefault();
+  if(send.disabled)return;
+  const question=q.value.trim();
+  results.replaceChildren();
+  if(!question){note.textContent='请输入问题。';q.focus();return}
+  send.disabled=true; note.textContent='正在检索与问题相关的段落…';
+  try{
+    const data=await request('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({question,top_k:Number($('select').value)})});
+    if(!data.matches.length){note.textContent='没有匹配的原文，请换个关键词。';return}
+    note.textContent='「'+data.question+'」 · '+data.matches.length+' 段相关原文';
+    if(data.answer){
+      const box=add(results,'article','');box.className='answer';
+      add(box,'small','模型回答 · 来源 '+data.source);add(box,'p',data.answer);
+    }else add(results,'small',data.model?'未找到能在原文中核对的答案。':'未加载模型，以下仅展示检索原文。');
+    data.matches.forEach((item,i)=>{
+      const box=add(results,'article','');
+      add(box,'small','原文 '+(i+1)+'　·　BM25 '+item.score.toFixed(2));
+      const detail=add(box,'details','');detail.open=i+1===(data.source||1);
+      add(detail,'summary',item.context.slice(0,36)+(item.context.length>36?'…':''));
+      add(detail,'p',item.context);
+    });
+  }catch(err){note.textContent=err instanceof TypeError?'无法连接服务，请稍后重试。':err.message}
+  finally{send.disabled=false}
+};
+</script>
+</html>

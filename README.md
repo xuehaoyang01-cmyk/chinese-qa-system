@@ -2,6 +2,39 @@
 
 输入中文问题，从段落库检索候选资料，再用 google/mt5-small 生成短答案。默认按排名最多尝试 3 段，返回首个能在对应原文中找到的非空答案。无匹配时返回空字符串。原文匹配不能保证答案正确，也可能过滤掉正确的改写。
 
+## 本地 Web 应用
+
+下载本分支并解压，在包含 app.py 和 data.zip 的目录打开 PowerShell。推荐 Python 3.12。
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8000
+```
+
+等到终端显示 Application startup complete 后打开 [问简](http://127.0.0.1:8000/) 或 [交互式 API 文档](http://127.0.0.1:8000/docs)。每次启动直接读取 data.zip，在内存中构建 BM25 索引。建议使用单进程，避免重复占用内存。Ctrl+C 停止。
+
+默认只检索原文，适合无 GPU 演示。输入问题，选择 1 至 5 段，按 Enter 提交，Shift+Enter 换行。分数用于排序，不是正确概率。数据可能过时。
+
+### 启用模型回答
+
+将第 04 节训练保存的完整模型和分词器放入 checkpoints/best，权重使用 safetensors 格式。停服后执行以下命令。未设置 QA_MODEL_DIR 时不会加载模型，配置无效时启动会报错。
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-model.txt
+$env:QA_MODEL_DIR = (Resolve-Path .\checkpoints\best).Path
+.\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8000
+```
+
+在 PowerShell 中执行 `Remove-Item Env:QA_MODEL_DIR` 后重启可恢复纯检索。
+
+### API 与测试
+
+- GET /api/status 返回段落总数和模型启用状态。
+- POST /api/ask 接受 JSON，如 `{"question":"小5号字体是多少pt","top_k":3}`。问题去除首尾空白后须为 1 至 200 字符。top_k 默认为 3。
+- matches 按分数降序给出 context、index 和 score。source 是从 1 开始的结果排名。纯检索或模型未找到原文支持时，answer 和 source 均为 null。
+- 安装基础依赖后，运行 `.\.venv\Scripts\python.exe -m pip install "httpx>=0.27,<0.29"` 和 `.\.venv\Scripts\python.exe -m unittest -v test_service`，使用小型测试语料验证服务及 HTTP 接口。
+
 ## 复现检索实验
 
 使用 Python 3.12，无第三方依赖。在仓库根目录运行以下命令。
